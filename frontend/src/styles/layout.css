@@ -1,0 +1,1064 @@
+/* Winx Application Shell, Editorial Layouts, Chat Reading Surface, and Pages */
+
+.winx-shell {
+  display: flex;
+  min-height: 100vh;
+  height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--bg-main);
+}
+
+/* ==========================================================================
+   Sidebar
+   ========================================================================== */
+.winx-sidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  background-color: var(--bg-secondary);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  transition: width var(--transition-base), transform var(--transition-base);
+  z-index: 1020;
+}
+
+.winx-sidebar.is-collapsed {
+  width: var(--sidebar-collapsed-width);
+}
+
+.winx-sidebar-top {
+  height: var(--header-height);
+  padding: 0 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.winx-sidebar.is-collapsed .winx-sidebar-top {
+  justify-content: center;
+  padding: 0 0.5rem;
+}
+
+.winx-brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--text-primary);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+
+.winx-brand-link:hover {
+  color: var(--text-primary);
+}
+
+.winx-sidebar-actions {
+  padding: 0.35rem 0.75rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.winx-sidebar.is-collapsed .winx-sidebar-actions {
+  padding: 0.35rem 0.5rem 0.65rem;
+  align-items: center;
+}
+
+.winx-new-chat-btn {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0.5rem 0.7rem;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+}
+
+.winx-new-chat-btn:hover:not(:disabled) {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-strong);
+}
+
+.winx-sidebar.is-collapsed .winx-new-chat-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  justify-content: center;
+}
+
+.winx-sidebar-search .winx-input {
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+  font-size: 0.82rem;
+  background-color: var(--bg-main);
+}
+
+.winx-sidebar-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.15rem 0.65rem 0.75rem;
+}
+
+.winx-sidebar.is-collapsed .winx-sidebar-scroll {
+  padding: 0.15rem 0.5rem;
+}
+
+.winx-nav-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 0.55rem 0.35rem;
+}
+
+.winx-nav-section-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.winx-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.winx-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.48rem 0.6rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  font-weight: 450;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.winx-nav-item:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.winx-nav-item.is-active {
+  background-color: var(--bg-active);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.winx-nav-item.is-active svg {
+  color: var(--accent-primary);
+}
+
+.winx-sidebar.is-collapsed .winx-nav-item {
+  justify-content: center;
+  padding: 0.6rem;
+}
+
+/* Conversation list items — clean text-first rows */
+.winx-conv-row {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--transition-fast);
+}
+
+.winx-conv-row:hover {
+  background-color: var(--bg-hover);
+}
+
+.winx-conv-row.is-active {
+  background-color: var(--bg-active);
+}
+
+.winx-conv-link {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  padding: 0.44rem 0.45rem 0.44rem 0.6rem;
+  color: var(--text-secondary);
+  font-size: 0.835rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.winx-conv-link:hover {
+  color: var(--text-primary);
+}
+
+.winx-conv-row.is-active .winx-conv-link {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.winx-conv-menu-trigger {
+  opacity: 0;
+  margin-right: 0.15rem;
+  transition: opacity var(--transition-fast);
+}
+
+.winx-conv-row:hover .winx-conv-menu-trigger,
+.winx-conv-row:focus-within .winx-conv-menu-trigger,
+.winx-conv-row.is-active .winx-conv-menu-trigger {
+  opacity: 1;
+}
+
+.winx-sidebar-empty {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  padding: 0.4rem 0.6rem;
+  margin: 0;
+}
+
+.winx-sidebar-footer {
+  padding: 0.55rem 0.65rem 0.7rem;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.winx-sidebar.is-collapsed .winx-sidebar-footer {
+  padding: 0.55rem 0.5rem;
+  align-items: center;
+}
+
+.winx-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  transition: background-color var(--transition-fast);
+}
+
+.winx-profile-card:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.winx-profile-name {
+  font-size: 0.83rem;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.winx-profile-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.winx-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-heading);
+  font-weight: 500;
+  font-size: 0.72rem;
+  flex-shrink: 0;
+}
+
+.winx-sidebar-backdrop {
+  display: none;
+}
+
+/* ==========================================================================
+   Main Column & Header
+   ========================================================================== */
+.winx-main-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.winx-header {
+  height: var(--header-height);
+  padding: 0 1.25rem;
+  background-color: var(--bg-main);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-shrink: 0;
+  z-index: 1005;
+}
+
+.winx-header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.winx-mobile-menu-btn {
+  display: none;
+}
+
+.winx-header-title-group {
+  min-width: 0;
+}
+
+.winx-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.winx-breadcrumbs a {
+  color: var(--text-muted);
+}
+
+.winx-breadcrumbs a:hover {
+  color: var(--text-primary);
+}
+
+.winx-header-title {
+  font-family: var(--font-heading);
+  font-size: 0.94rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.winx-header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.winx-model-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: transparent;
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.winx-model-trigger:hover {
+  border-color: var(--border-strong);
+  background-color: var(--bg-hover);
+}
+
+.winx-notif-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--accent-primary);
+}
+
+.winx-notif-item {
+  padding: 0.55rem 0.6rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+}
+
+.winx-notif-item.is-unread {
+  background-color: var(--bg-hover);
+}
+
+/* ==========================================================================
+   Page Containers & Editorial Headers
+   ========================================================================== */
+.winx-content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.winx-page-container {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2rem 1.75rem 3rem;
+}
+
+.winx-page-container-narrow {
+  max-width: 760px;
+}
+
+.winx-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.winx-page-title {
+  font-size: 1.38rem;
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+
+.winx-page-subtitle {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  margin: 0;
+  max-width: 600px;
+}
+
+.winx-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.winx-section-title {
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 0.25rem;
+}
+
+.winx-section-desc {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 1rem;
+}
+
+/* ==========================================================================
+   Home / New Chat — Understated & Composer-Focused
+   ========================================================================== */
+.winx-home-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.5rem 3.5rem;
+  width: 100%;
+  max-width: 740px;
+  margin: 0 auto;
+}
+
+.winx-home-hero {
+  width: 100%;
+  margin-bottom: 1.35rem;
+}
+
+.winx-home-title {
+  font-size: 1.45rem;
+  font-weight: 500;
+  margin-bottom: 0.3rem;
+}
+
+.winx-home-subtitle {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  margin: 0;
+}
+
+.winx-prompt-list {
+  width: 100%;
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.winx-prompt-list-label {
+  font-size: 0.73rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 0.85rem 0 0.45rem;
+}
+
+.winx-prompt-row {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  text-align: left;
+  padding: 0.65rem 0.55rem;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  border-radius: var(--radius-xs);
+  transition: background-color var(--transition-fast);
+}
+
+.winx-prompt-row:hover {
+  background-color: var(--bg-hover);
+}
+
+.winx-prompt-row-title {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+.winx-prompt-row-desc {
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Chat Composer
+   ========================================================================== */
+.winx-composer {
+  width: 100%;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-composer);
+  padding: 0.8rem 0.9rem 0.6rem;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.winx-composer:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.winx-composer-textarea {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.94rem;
+  line-height: 1.6;
+  max-height: 200px;
+  min-height: 28px;
+}
+
+.winx-composer-textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.winx-composer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.winx-composer-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.winx-attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-xs);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.77rem;
+  color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   Chat Thread — Document-Like Reading Experience
+   ========================================================================== */
+.winx-chat-layout {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.winx-chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.75rem 1.5rem 2rem;
+}
+
+.winx-chat-inner {
+  width: 100%;
+  max-width: 740px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+}
+
+.winx-chat-context-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.winx-chat-composer-dock {
+  padding: 0.75rem 1.5rem 1.15rem;
+  background-color: var(--bg-main);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.winx-chat-composer-dock-inner {
+  width: 100%;
+  max-width: 740px;
+  margin: 0 auto;
+}
+
+/* User message: subtle right-aligned surface */
+.winx-msg-user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.winx-msg-user-content {
+  max-width: 82%;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 0.94rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Assistant message: clean unboxed prose on main canvas */
+.winx-msg-assistant {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-bottom: 0.4rem;
+}
+
+.winx-msg-author {
+  font-family: var(--font-heading);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 0.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.winx-msg-assistant-content {
+  width: 100%;
+  color: var(--text-primary);
+  font-size: 0.96rem;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.winx-msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.45rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.winx-msg-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.winx-typing-line {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  animation: winxPulseSubtle 1.6s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   Editorial List Rows (Projects & Memory Notebook)
+   ========================================================================== */
+.winx-list {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.winx-list-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.15rem 0.4rem;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background-color var(--transition-fast);
+}
+
+.winx-list-row:hover {
+  background-color: var(--bg-hover);
+}
+
+.winx-list-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.winx-list-title {
+  font-family: var(--font-heading);
+  font-size: 1.02rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: 0.25rem;
+  display: inline-block;
+}
+
+.winx-list-title:hover {
+  color: var(--accent-primary);
+}
+
+.winx-list-desc {
+  font-size: 0.885rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.5rem;
+  max-width: 680px;
+}
+
+.winx-list-meta {
+  font-size: 0.79rem;
+  color: var(--text-muted);
+}
+
+.winx-notebook-entry {
+  font-size: 0.94rem;
+  line-height: 1.65;
+  color: var(--text-primary);
+  margin-bottom: 0.45rem;
+}
+
+/* ==========================================================================
+   Tabs & Project Workspace
+   ========================================================================== */
+.winx-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 1.5rem;
+  overflow-x: auto;
+}
+
+.winx-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.85rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.winx-tab:hover {
+  color: var(--text-primary);
+}
+
+.winx-tab.is-active {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-primary);
+}
+
+.winx-workspace-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+.winx-workspace-summary strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.winx-prose-block {
+  padding: 1rem 1.15rem;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   Library Table
+   ========================================================================== */
+.winx-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.winx-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.865rem;
+}
+
+.winx-table th {
+  text-align: left;
+  padding: 0.75rem 0.75rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.winx-table td {
+  padding: 0.85rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.winx-table tbody tr:hover {
+  background-color: var(--bg-hover);
+}
+
+.winx-tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Settings & Personalization Sections (Conventional, Unboxed)
+   ========================================================================== */
+.winx-settings-section {
+  padding-bottom: 1.75rem;
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.winx-settings-section:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+.winx-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.8rem 0;
+}
+
+.winx-setting-row + .winx-setting-row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.winx-setting-label {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.winx-setting-hint {
+  font-size: 0.81rem;
+  color: var(--text-secondary);
+  margin-top: 0.15rem;
+}
+
+/* ==========================================================================
+   Login Page
+   ========================================================================== */
+.winx-login-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background-color: var(--bg-main);
+  position: relative;
+}
+
+.winx-login-theme-btn {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+}
+
+.winx-login-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 2rem 1.85rem;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.winx-password-wrap {
+  position: relative;
+}
+
+.winx-password-wrap .winx-input {
+  padding-right: 2.4rem;
+}
+
+.winx-password-toggle {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+@media (max-width: 991.98px) {
+  .winx-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--sidebar-width) !important;
+    transform: translateX(-100%);
+    box-shadow: var(--shadow-modal);
+  }
+
+  .winx-sidebar.is-mobile-open {
+    transform: translateX(0);
+  }
+
+  .winx-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(2, 6, 23, 0.55);
+    z-index: 1015;
+    animation: winxFadeIn 140ms ease;
+  }
+
+  .winx-mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .winx-desktop-collapse-btn {
+    display: none;
+  }
+
+  .winx-conv-menu-trigger {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .winx-header {
+    padding: 0 0.85rem;
+  }
+
+  .winx-page-container {
+    padding: 1.35rem 1rem 2.25rem;
+  }
+
+  .winx-home-wrap {
+    padding: 1.75rem 1rem 2.5rem;
+  }
+
+  .winx-prompt-row {
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .winx-prompt-row-desc {
+    white-space: normal;
+  }
+
+  .winx-chat-messages {
+    padding: 1.25rem 1rem 1.5rem;
+  }
+
+  .winx-chat-composer-dock {
+    padding: 0.65rem 1rem 1rem;
+  }
+
+  .winx-msg-user-content {
+    max-width: 92%;
+  }
+
+  .winx-setting-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+  }
+
+  .winx-model-trigger-label,
+  .winx-breadcrumbs {
+    display: none;
+  }
+}

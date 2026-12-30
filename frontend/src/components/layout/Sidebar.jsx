@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import {
   Archive,
   BookOpen,
   Brain,
+  FolderInput,
   FolderKanban,
   MoreHorizontal,
   PanelLeftClose,
@@ -17,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../../contexts/AppContext.jsx';
+import { useAuth } from '../../contexts/AuthContext.jsx';
 import WinxLogo from '../common/WinxLogo.jsx';
 import DropdownMenu from '../common/DropdownMenu.jsx';
 import Modal from '../common/Modal.jsx';
@@ -36,27 +38,80 @@ export default function Sidebar({
 }) {
   const {
     conversations,
+    conversationsLoading,
+    conversationsError,
+    refreshConversations,
+    searchConversations,
+    assignConversationToProject,
+    projects,
     renameConversation,
     toggleArchiveConversation,
     deleteConversation,
   } = useApp();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
+  const ownerEmail = user?.email ?? 'Private Edition';
+  const ownerInitials = (user?.email ?? 'WO').slice(0, 2).toUpperCase();
+
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
+
   const [showArchived, setShowArchived] = useState(false);
   const [renameTarget, setRenameTarget] = useState(null);
   const [renameInput, setRenameInput] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [moveTarget, setMoveTarget] = useState(null);
+  const [moveProjectId, setMoveProjectId] = useState('');
+  const [busyActionId, setBusyActionId] = useState(null);
 
-  const filteredConversations = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return conversations.filter((conv) => {
-      if (!showArchived && conv.archived) return false;
-      if (showArchived && !conv.archived) return false;
-      if (!q) return true;
-      return conv.title.toLowerCase().includes(q);
-    });
-  }, [conversations, searchQuery, showArchived]);
+  const activeProjects = useMemo(() => projects.filter((p) => !p.archived), [projects]);
+
+  // Debounced backend keyword search across titles and message content
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setSearchResults([]);
+      setSearching(false);
+      setSearchError('');
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearching(true);
+      setSearchError('');
+      try {
+        const results = await searchConversations(trimmed, { signal: controller.signal });
+        if (!controller.signal.aborted) {
+          setSearchResults(results);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted && err?.name !== 'AbortError') {
+          setSearchError(err?.message || 'Search failed.');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setSearching(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery, searchConversations]);
+
+  const isSearching = searchQuery.trim().length > 0;
+
+  const visibleConversations = useMemo(() => {
+    if (isSearching) return searchResults;
+    return conversations.filter((conv) => (showArchived ? conv.archived : !conv.archived));
+  }, [conversations, isSearching, searchResults, showArchived]);
 
   const archivedCount = useMemo(
     () => conversations.filter((c) => c.archived).length,
@@ -68,18 +123,60 @@ export default function Sidebar({
     setRenameInput(conv.title);
   };
 
-  const handleRenameSubmit = (e) => {
+  const handleRenameSubmit = async (e) => {
     e.preventDefault();
-    if (!renameTarget || !renameInput.trim()) return;
-    renameConversation(renameTarget.id, renameInput);
-    setRenameTarget(null);
+    if (!renameTarget || !renameInput.trim() || busyActionId) return;
+    setBusyActionId(renameTarget.id);
+    try {
+      const ok = await renameConversation(renameTarget.id, renameInput);
+      if (ok) setRenameTarget(null);
+    } finally {
+      setBusyActionId(null);
+    }
   };
 
-  const handleDelete = (conv) => {
-    const isViewing = location.pathname === `/chat/${conv.id}`;
-    deleteConversation(conv.id);
-    if (isViewing) {
-      navigate('/');
+  const handleToggleArchive = async (conv) => {
+    if (busyActionId) return;
+    setBusyActionId(conv.id);
+    try {
+      await toggleArchiveConversation(conv.id);
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || busyActionId) return;
+    const target = deleteTarget;
+    setBusyActionId(target.id);
+    try {
+      const isViewing = location.pathname === `/chat/${target.id}`;
+      const ok = await deleteConversation(target.id);
+      if (ok) {
+        setDeleteTarget(null);
+        if (isViewing) {
+          navigate('/');
+        }
+      }
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const openMoveModal = (conv) => {
+    setMoveTarget(conv);
+    setMoveProjectId(conv.projectId || '');
+  };
+
+  const handleMoveSubmit = async (e) => {
+    e.preventDefault();
+    if (!moveTarget || busyActionId) return;
+    setBusyActionId(moveTarget.id);
+    try {
+      const ok = await assignConversationToProject(moveTarget.id, moveProjectId || null);
+      if (ok) setMoveTarget(null);
+    } finally {
+      setBusyActionId(null);
     }
   };
 
@@ -140,7 +237,7 @@ export default function Sidebar({
               <input
                 type="search"
                 className="winx-input"
-                placeholder="Search conversations…"
+                placeholder="Search history…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Search conversations"
@@ -166,13 +263,41 @@ export default function Sidebar({
             ))}
           </ul>
 
+          {!collapsed && activeProjects.length > 0 && (
+            <>
+              <div className="winx-nav-section-header">
+                <span className="winx-nav-section-label">Projects</span>
+              </div>
+              <ul className="winx-nav-list">
+                {activeProjects.slice(0, 6).map((proj) => {
+                  const isActive = location.pathname === `/projects/${proj.id}`;
+                  return (
+                    <li
+                      key={proj.id}
+                      className={`winx-conv-row ${isActive ? 'is-active' : ''}`}
+                    >
+                      <Link
+                        to={`/projects/${proj.id}`}
+                        className="winx-conv-link"
+                        onClick={onCloseMobile}
+                        title={proj.name}
+                      >
+                        {proj.name}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+
           {!collapsed && (
             <>
               <div className="winx-nav-section-header">
                 <span className="winx-nav-section-label">
-                  {showArchived ? 'Archived' : 'Recent'}
+                  {isSearching ? 'Search Results' : showArchived ? 'Archived' : 'Recent'}
                 </span>
-                {archivedCount > 0 && (
+                {!isSearching && archivedCount > 0 && (
                   <button
                     type="button"
                     className="winx-btn-link"
@@ -183,9 +308,26 @@ export default function Sidebar({
                 )}
               </div>
 
-              {filteredConversations.length === 0 ? (
+              {isSearching && searching ? (
+                <p className="winx-sidebar-empty">Searching…</p>
+              ) : isSearching && searchError ? (
+                <p className="winx-sidebar-empty">{searchError}</p>
+              ) : !isSearching && conversationsLoading && conversations.length === 0 ? (
+                <p className="winx-sidebar-empty">Loading conversations…</p>
+              ) : !isSearching && conversationsError && conversations.length === 0 ? (
+                <div className="px-2 py-1">
+                  <p className="winx-sidebar-empty px-0 mb-1">{conversationsError}</p>
+                  <button
+                    type="button"
+                    className="winx-btn-link"
+                    onClick={refreshConversations}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : visibleConversations.length === 0 ? (
                 <p className="winx-sidebar-empty">
-                  {searchQuery
+                  {isSearching
                     ? 'No matching conversations.'
                     : showArchived
                       ? 'No archived conversations.'
@@ -193,8 +335,9 @@ export default function Sidebar({
                 </p>
               ) : (
                 <ul className="winx-nav-list">
-                  {filteredConversations.map((conv) => {
+                  {visibleConversations.map((conv) => {
                     const isActive = location.pathname === `/chat/${conv.id}`;
+                    const isRowBusy = busyActionId === conv.id;
                     return (
                       <li
                         key={conv.id}
@@ -215,6 +358,7 @@ export default function Sidebar({
                               type="button"
                               className="winx-icon-btn winx-icon-btn-sm winx-conv-menu-trigger"
                               onClick={toggle}
+                              disabled={isRowBusy}
                               aria-label={`Actions for ${conv.title}`}
                             >
                               <MoreHorizontal size={14} />
@@ -226,6 +370,7 @@ export default function Sidebar({
                               <button
                                 type="button"
                                 className="winx-dropdown-item"
+                                disabled={isRowBusy}
                                 onClick={() => {
                                   close();
                                   openRenameModal(conv);
@@ -237,21 +382,35 @@ export default function Sidebar({
                               <button
                                 type="button"
                                 className="winx-dropdown-item"
+                                disabled={isRowBusy}
                                 onClick={() => {
                                   close();
-                                  toggleArchiveConversation(conv.id);
+                                  openMoveModal(conv);
+                                }}
+                              >
+                                <FolderInput size={14} />
+                                {conv.projectId ? 'Move project…' : 'Add to project…'}
+                              </button>
+                              <button
+                                type="button"
+                                className="winx-dropdown-item"
+                                disabled={isRowBusy}
+                                onClick={() => {
+                                  close();
+                                  handleToggleArchive(conv);
                                 }}
                               >
                                 <Archive size={14} />
-                                {conv.archived ? 'Restore' : 'Archive'}
+                                {conv.archived ? 'Unarchive' : 'Archive'}
                               </button>
                               <div className="winx-dropdown-divider" />
                               <button
                                 type="button"
                                 className="winx-dropdown-item winx-dropdown-item-danger"
+                                disabled={isRowBusy}
                                 onClick={() => {
                                   close();
-                                  handleDelete(conv);
+                                  setDeleteTarget(conv);
                                 }}
                               >
                                 <Trash2 size={14} />
@@ -286,11 +445,11 @@ export default function Sidebar({
             className="winx-profile-card"
             title={collapsed ? 'Workspace Owner' : undefined}
           >
-            <span className="winx-avatar">WO</span>
+            <span className="winx-avatar">{ownerInitials}</span>
             {!collapsed && (
               <div className="min-w-0">
                 <div className="winx-profile-name">Workspace Owner</div>
-                <div className="winx-profile-sub">Private Edition</div>
+                <div className="winx-profile-sub">{ownerEmail}</div>
               </div>
             )}
           </Link>
@@ -300,12 +459,13 @@ export default function Sidebar({
       <Modal
         isOpen={Boolean(renameTarget)}
         title="Rename Conversation"
-        onClose={() => setRenameTarget(null)}
+        onClose={() => !busyActionId && setRenameTarget(null)}
         footer={
           <>
             <button
               type="button"
               className="winx-btn winx-btn-secondary"
+              disabled={Boolean(busyActionId)}
               onClick={() => setRenameTarget(null)}
             >
               Cancel
@@ -314,9 +474,9 @@ export default function Sidebar({
               type="submit"
               form="rename-conv-form"
               className="winx-btn winx-btn-primary"
-              disabled={!renameInput.trim()}
+              disabled={!renameInput.trim() || Boolean(busyActionId)}
             >
-              Save
+              {busyActionId ? 'Saving…' : 'Save'}
             </button>
           </>
         }
@@ -330,9 +490,88 @@ export default function Sidebar({
             type="text"
             className="winx-input"
             value={renameInput}
+            maxLength={120}
+            disabled={Boolean(busyActionId)}
             onChange={(e) => setRenameInput(e.target.value)}
             autoFocus
           />
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(deleteTarget)}
+        title="Delete Conversation"
+        onClose={() => !busyActionId && setDeleteTarget(null)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="winx-btn winx-btn-secondary"
+              disabled={Boolean(busyActionId)}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="winx-btn winx-btn-primary"
+              disabled={Boolean(busyActionId)}
+              onClick={handleConfirmDelete}
+            >
+              {busyActionId ? 'Deleting…' : 'Delete Permanently'}
+            </button>
+          </>
+        }
+      >
+        <p className="winx-text-secondary mb-0">
+          Delete <strong>{deleteTarget?.title}</strong> and all of its messages? This action cannot
+          be undone.
+        </p>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(moveTarget)}
+        title="Assign Project"
+        onClose={() => !busyActionId && setMoveTarget(null)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="winx-btn winx-btn-secondary"
+              disabled={Boolean(busyActionId)}
+              onClick={() => setMoveTarget(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="move-conv-form"
+              className="winx-btn winx-btn-primary"
+              disabled={Boolean(busyActionId)}
+            >
+              {busyActionId ? 'Saving…' : 'Save'}
+            </button>
+          </>
+        }
+      >
+        <form id="move-conv-form" onSubmit={handleMoveSubmit}>
+          <label htmlFor="move-conv-project" className="winx-label">
+            Project for &ldquo;{moveTarget?.title}&rdquo;
+          </label>
+          <select
+            id="move-conv-project"
+            className="winx-select"
+            value={moveProjectId}
+            disabled={Boolean(busyActionId)}
+            onChange={(e) => setMoveProjectId(e.target.value)}
+          >
+            <option value="">None (General conversation history)</option>
+            {activeProjects.map((proj) => (
+              <option key={proj.id} value={proj.id}>
+                {proj.name}
+              </option>
+            ))}
+          </select>
         </form>
       </Modal>
     </>

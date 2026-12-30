@@ -4,7 +4,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  LogIn,
+  LogOut,
   Menu,
   Moon,
   Settings,
@@ -12,25 +12,42 @@ import {
   Sun,
 } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext.jsx';
+import { useAuth } from '../../contexts/AuthContext.jsx';
 import { useApp } from '../../contexts/AppContext.jsx';
 import DropdownMenu from '../common/DropdownMenu.jsx';
 
 export default function Header({ onOpenMobileMenu }) {
   const { theme, toggleTheme } = useTheme();
+  const { user, signOut } = useAuth();
   const {
     conversations,
     projects,
     models,
+    modelsLoading,
     settings,
     notifications,
     getSelectedModelObj,
     updateSettings,
     markAllNotificationsRead,
+    resetWorkspaceState,
     showToast,
   } = useApp();
 
   const location = useLocation();
   const navigate = useNavigate();
+
+  const ownerEmail = user?.email ?? 'Workspace Owner';
+  const ownerInitials = ownerEmail.slice(0, 2).toUpperCase();
+
+  const handleLogout = async () => {
+    const { error } = await signOut();
+    if (error) {
+      showToast('Unable to sign out right now. Please try again.', 'warning');
+      return;
+    }
+    resetWorkspaceState();
+    navigate('/login', { replace: true });
+  };
 
   const activeModel = getSelectedModelObj();
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -143,37 +160,52 @@ export default function Header({ onOpenMobileMenu }) {
               onClick={toggle}
               aria-label="Select AI model"
             >
-              <span className="winx-model-trigger-label">{activeModel.name}</span>
+              <span className="winx-model-trigger-label">
+                {modelsLoading
+                  ? 'Loading models…'
+                  : activeModel
+                    ? activeModel.displayName
+                    : 'No model configured'}
+              </span>
               <ChevronDown size={14} className="winx-text-muted" />
             </button>
           )}
         >
           {({ close }) => (
             <>
-              <div className="winx-dropdown-heading">Model (local preview)</div>
-              {models.map((model) => {
-                const selected = model.id === settings.selectedModel;
-                return (
-                  <button
-                    key={model.id}
-                    type="button"
-                    className="winx-dropdown-item justify-content-between"
-                    onClick={() => {
-                      updateSettings({ selectedModel: model.id });
-                      showToast(`Model set to ${model.name} (mock preview).`);
-                      close();
-                    }}
-                  >
-                    <div>
-                      <div>{model.name}</div>
-                      <div className="winx-text-muted small">
-                        {model.provider} · {model.context}
+              <div className="winx-dropdown-heading">Available models</div>
+              {models.length === 0 ? (
+                <div className="px-2 py-2 winx-text-secondary small">
+                  No AI providers configured. Set OPENAI_API_KEY or GEMINI_API_KEY in backend/.env.
+                </div>
+              ) : (
+                models.map((model) => {
+                  const selected = model.id === settings.selectedModel;
+                  const ctxLabel = model.contextWindow
+                    ? `${Math.round(model.contextWindow / 1000).toLocaleString()}k context`
+                    : 'Standard context';
+                  return (
+                    <button
+                      key={model.id}
+                      type="button"
+                      className="winx-dropdown-item justify-content-between"
+                      onClick={() => {
+                        updateSettings({ selectedModel: model.id });
+                        showToast(`Model set to ${model.displayName}.`);
+                        close();
+                      }}
+                    >
+                      <div>
+                        <div>{model.displayName}</div>
+                        <div className="winx-text-muted small">
+                          {model.providerName} · {ctxLabel}
+                        </div>
                       </div>
-                    </div>
-                    {selected && <Check size={14} />}
-                  </button>
-                );
-              })}
+                      {selected && <Check size={14} />}
+                    </button>
+                  );
+                })
+              )}
             </>
           )}
         </DropdownMenu>
@@ -256,7 +288,7 @@ export default function Header({ onOpenMobileMenu }) {
               aria-label="Open account menu"
               title="Account"
             >
-              <span className="winx-avatar">WO</span>
+              <span className="winx-avatar">{ownerInitials}</span>
             </button>
           )}
         >
@@ -264,7 +296,7 @@ export default function Header({ onOpenMobileMenu }) {
             <>
               <div className="px-2 py-2">
                 <div className="winx-profile-name">Workspace Owner</div>
-                <div className="winx-profile-sub">owner@winx.local</div>
+                <div className="winx-profile-sub">{ownerEmail}</div>
               </div>
               <div className="winx-dropdown-divider" />
               <button
@@ -292,14 +324,14 @@ export default function Header({ onOpenMobileMenu }) {
               <div className="winx-dropdown-divider" />
               <button
                 type="button"
-                className="winx-dropdown-item"
+                className="winx-dropdown-item winx-dropdown-item-danger"
                 onClick={() => {
                   close();
-                  navigate('/login');
+                  handleLogout();
                 }}
               >
-                <LogIn size={14} />
-                Sign-in screen
+                <LogOut size={14} />
+                Sign out
               </button>
             </>
           )}

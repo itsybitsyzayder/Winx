@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Paperclip, X } from 'lucide-react';
+import { ArrowUp, Paperclip, Square, Type, X } from 'lucide-react';
 import { useApp } from '../../contexts/AppContext.jsx';
+import FormattingToolbar from '../common/FormattingToolbar.jsx';
+import { handleMarkdownShortcutKeyDown } from '../../utils/markdownShortcuts.js';
 
 export default function ChatComposer({
   onSend,
+  onStop,
+  isGenerating = false,
   placeholder = 'Write a message…',
   disabled = false,
   showModelSelector = true,
   initialValue = '',
 }) {
-  const { models, settings, updateSettings, showToast } = useApp();
+  const { models, modelsLoading, settings, updateSettings, showToast } = useApp();
   const [text, setText] = useState(initialValue);
   const [attachments, setAttachments] = useState([]);
+  const [showFormatting, setShowFormatting] = useState(false);
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -28,9 +33,12 @@ export default function ChatComposer({
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, [text]);
 
+  const noModelsAvailable = !modelsLoading && models.length === 0;
+  const isBlocked = disabled || isGenerating || noModelsAvailable;
+
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
-    if (disabled) return;
+    if (isBlocked) return;
     if (!text.trim() && attachments.length === 0) return;
 
     onSend(text, attachments);
@@ -42,7 +50,10 @@ export default function ChatComposer({
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (handleMarkdownShortcutKeyDown(e, { value: text, onChange: setText, textareaRef })) {
+      return;
+    }
+    if (e.key === 'Enter' && !e.shiftKey && settings.sendOnEnter) {
       e.preventDefault();
       handleSubmit();
     }
@@ -59,7 +70,7 @@ export default function ChatComposer({
     }));
 
     setAttachments((prev) => [...prev, ...next]);
-    showToast(`Attached ${files.length} file(s) locally. Cloud upload arrives in a later phase.`);
+    showToast(`Attached ${files.length} file(s) locally. Use Library to upload persistent documents.`);
     e.target.value = '';
   };
 
@@ -67,7 +78,7 @@ export default function ChatComposer({
     setAttachments((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const canSend = !disabled && (text.trim().length > 0 || attachments.length > 0);
+  const canSend = !isBlocked && (text.trim().length > 0 || attachments.length > 0);
 
   return (
     <form className="winx-composer" onSubmit={handleSubmit}>
@@ -91,6 +102,17 @@ export default function ChatComposer({
         </div>
       )}
 
+      {showFormatting && (
+        <div className="pb-2 mb-1 border-bottom" style={{ borderColor: 'var(--border-subtle)' }}>
+          <FormattingToolbar
+            textareaRef={textareaRef}
+            value={text}
+            onChange={setText}
+            disabled={disabled || isGenerating}
+          />
+        </div>
+      )}
+
       <textarea
         ref={textareaRef}
         className="winx-composer-textarea"
@@ -98,8 +120,12 @@ export default function ChatComposer({
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        disabled={disabled}
+        placeholder={
+          noModelsAvailable
+            ? 'Configure OPENAI_API_KEY or GEMINI_API_KEY in backend/.env to start chatting…'
+            : placeholder
+        }
+        disabled={disabled || isGenerating}
         aria-label="Message input"
       />
 
@@ -116,10 +142,23 @@ export default function ChatComposer({
             type="button"
             className="winx-btn winx-btn-ghost winx-btn-sm"
             onClick={() => fileInputRef.current?.click()}
-            title="Attach file (local preview)"
+            disabled={isGenerating}
+            title="Attach file"
           >
             <Paperclip size={14} />
             <span>Attach</span>
+          </button>
+
+          <button
+            type="button"
+            className={`winx-btn winx-btn-ghost winx-btn-sm ${showFormatting ? 'is-active' : ''}`}
+            onClick={() => setShowFormatting((prev) => !prev)}
+            disabled={isGenerating}
+            title="Toggle Markdown formatting toolbar (Ctrl+B, Ctrl+I, Ctrl+K)"
+            aria-pressed={showFormatting}
+          >
+            <Type size={14} />
+            <span className="d-none d-sm-inline">Format</span>
           </button>
 
           {showModelSelector && (
@@ -127,26 +166,45 @@ export default function ChatComposer({
               aria-label="Select model in composer"
               className="winx-select winx-select-inline"
               value={settings.selectedModel}
+              disabled={modelsLoading || models.length === 0 || isGenerating}
               onChange={(e) => updateSettings({ selectedModel: e.target.value })}
             >
-              {models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
+              {modelsLoading ? (
+                <option value="">Loading models…</option>
+              ) : models.length === 0 ? (
+                <option value="">No models configured</option>
+              ) : (
+                models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.displayName} ({m.providerName})
+                  </option>
+                ))
+              )}
             </select>
           )}
         </div>
 
-        <button
-          type="submit"
-          className="winx-btn winx-btn-primary winx-btn-sm"
-          disabled={!canSend}
-          aria-label="Send message"
-        >
-          <ArrowUp size={15} />
-          <span className="d-none d-sm-inline">Send</span>
-        </button>
+        {isGenerating && onStop ? (
+          <button
+            type="button"
+            className="winx-btn winx-btn-secondary winx-btn-sm"
+            onClick={onStop}
+            aria-label="Stop generation"
+          >
+            <Square size={13} />
+            <span>Stop</span>
+          </button>
+        ) : (
+          <button
+            type="submit"
+            className="winx-btn winx-btn-primary winx-btn-sm"
+            disabled={!canSend}
+            aria-label="Send message"
+          >
+            <ArrowUp size={15} />
+            <span className="d-none d-sm-inline">Send</span>
+          </button>
+        )}
       </div>
     </form>
   );

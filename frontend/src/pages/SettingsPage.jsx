@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext.jsx';
 import { useApp } from '../contexts/AppContext.jsx';
-import { getHealth } from '../services/api.js';
+import { exportWorkspaceBackupApi, getAuthMe, getHealth } from '../services/api.js';
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { models, settings, updateSettings, showToast } = useApp();
   const [backendStatus, setBackendStatus] = useState('checking'); // checking | online | offline
   const [supabaseConfigured, setSupabaseConfigured] = useState(false);
+  const [ownerAuthStatus, setOwnerAuthStatus] = useState({ state: 'checking', detail: 'Checking…' });
+  const [exportingBackup, setExportingBackup] = useState(false);
 
   useEffect(() => {
     let ignore = false;
@@ -21,6 +23,24 @@ export default function SettingsPage() {
       })
       .catch(() => {
         if (!ignore) setBackendStatus('offline');
+      });
+
+    getAuthMe()
+      .then((data) => {
+        if (!ignore) {
+          setOwnerAuthStatus({
+            state: 'verified',
+            detail: `Verified (${data.user?.email || 'owner'})`,
+          });
+        }
+      })
+      .catch((err) => {
+        if (!ignore) {
+          setOwnerAuthStatus({
+            state: 'denied',
+            detail: err?.message || 'Not verified',
+          });
+        }
       });
     return () => {
       ignore = true;
@@ -44,7 +64,7 @@ export default function SettingsPage() {
         <div className="winx-setting-row">
           <div>
             <div className="winx-setting-label">Workspace edition</div>
-            <div className="winx-setting-hint">Private single-user instance (Phase 1 UI).</div>
+            <div className="winx-setting-hint">Private single-user AI workspace.</div>
           </div>
           <span className="winx-text-secondary">Private Edition</span>
         </div>
@@ -84,6 +104,25 @@ export default function SettingsPage() {
               }`}
             />
             {supabaseConfigured ? 'Configured' : 'Not configured'}
+          </span>
+        </div>
+
+        <div className="winx-setting-row">
+          <div>
+            <div className="winx-setting-label">Backend owner verification</div>
+            <div className="winx-setting-hint">JWT and OWNER_USER_ID check via /api/auth/me.</div>
+          </div>
+          <span className="winx-text-secondary">
+            <span
+              className={`winx-status-dot ${
+                ownerAuthStatus.state === 'verified'
+                  ? 'winx-status-dot-success'
+                  : ownerAuthStatus.state === 'denied'
+                    ? 'winx-status-dot-warning'
+                    : ''
+              }`}
+            />
+            {ownerAuthStatus.detail}
           </span>
         </div>
       </section>
@@ -172,26 +211,31 @@ export default function SettingsPage() {
         <div className="winx-setting-row">
           <div>
             <label htmlFor="settings-default-model" className="winx-setting-label">
-              Default model (local preview)
+              Default model
             </label>
             <div className="winx-setting-hint">
-              Provider API keys remain strictly on the backend once live models are connected.
+              Only models with configured backend API keys appear here. Keys never leave the server.
             </div>
           </div>
           <select
             id="settings-default-model"
             className="winx-select winx-select-inline"
             value={settings.selectedModel}
+            disabled={models.length === 0}
             onChange={(e) => {
               updateSettings({ selectedModel: e.target.value });
-              showToast('Default mock model updated.');
+              showToast('Default model updated.');
             }}
           >
-            {models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} ({m.provider})
-              </option>
-            ))}
+            {models.length === 0 ? (
+              <option value="">No models configured</option>
+            ) : (
+              models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.displayName} ({m.providerName})
+                </option>
+              ))
+            )}
           </select>
         </div>
       </section>
@@ -201,19 +245,30 @@ export default function SettingsPage() {
         <h3 className="winx-section-title">Data & Privacy</h3>
         <div className="winx-setting-row">
           <div>
-            <div className="winx-setting-label">Export workspace data</div>
+            <div className="winx-setting-label">Export workspace backup</div>
             <div className="winx-setting-hint">
-              Available once Supabase persistence and private authentication are implemented.
+              Download a JSON backup of your projects, conversations, messages, documents, chapters,
+              memories, personalization, and story intelligence (no credentials included).
             </div>
           </div>
           <button
             type="button"
             className="winx-btn winx-btn-secondary"
-            onClick={() =>
-              showToast('Workspace export will be enabled once Supabase persistence is added.')
-            }
+            disabled={exportingBackup}
+            onClick={async () => {
+              if (exportingBackup) return;
+              setExportingBackup(true);
+              try {
+                const filename = await exportWorkspaceBackupApi();
+                showToast(`Downloaded ${filename}`, 'success');
+              } catch (err) {
+                showToast(err?.message || 'Unable to export workspace backup.', 'warning');
+              } finally {
+                setExportingBackup(false);
+              }
+            }}
           >
-            Export (Coming Soon)
+            {exportingBackup ? 'Exporting…' : 'Export JSON Backup'}
           </button>
         </div>
       </section>

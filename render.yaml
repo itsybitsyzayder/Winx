@@ -1,0 +1,34 @@
+# Render Blueprint for the Winx Express Backend
+# Connect this GitHub repository in Render -> Blueprints or create a Web Service
+# using rootDir: backend, buildCommand: npm ci, startCommand: npm start.
+# NEVER put real secrets in this file; set all sync: false variables in Render's dashboard.
+services:
+  - type: web
+    name: winx-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: OWNER_USER_ID
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: winx-documents
+      - key: EMBEDDING_DIMENSIONS
+        value: "768"
